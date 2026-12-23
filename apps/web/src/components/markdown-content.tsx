@@ -1,6 +1,5 @@
-import { marked, type Token, type Tokens } from "marked";
-import DOMPurify from "isomorphic-dompurify";
 import { cn } from "@/lib/utils";
+import { renderMarkdown } from "@/lib/markdown";
 
 // No Tailwind Typography plugin in this project — style the rendered markdown
 // directly via child selectors instead of `prose`.
@@ -20,48 +19,11 @@ const PROSE_STYLES =
   "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm " +
   "[&_img]:my-4 [&_img]:rounded-xl";
 
-/** Compares heading text to a title ignoring case, punctuation and spacing. */
-function sameText(a: string, b: string): boolean {
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
-  return norm(a) === norm(b) && norm(a).length > 0;
-}
-
-/** Plain text of a heading token, ignoring its inline markup. */
-function headingText(token: Tokens.Heading): string {
-  return (token.tokens ?? []).map((t) => ("raw" in t ? t.raw : "")).join("");
-}
-
-/** marked's Token union includes an open-ended Generic, so `type` alone doesn't narrow. */
-function isHeading(token: Token): token is Tokens.Heading {
-  return token.type === "heading" && "depth" in token;
-}
-
 /**
- * Pushes every heading down `offset` levels, in place. Walked by hand rather
- * than via marked's `walkTokens` option because that hook only runs for
- * `marked.parse()` — this renders from a pre-lexed token list so it can drop a
- * duplicated title first.
- */
-function demoteHeadings(tokens: Token[], offset: number): void {
-  for (const token of tokens) {
-    if (isHeading(token)) {
-      token.depth = Math.min(6, token.depth + offset);
-    }
-    const nested = token as { tokens?: Token[]; items?: Token[] };
-    if (nested.tokens) demoteHeadings(nested.tokens, offset);
-    if (nested.items) demoteHeadings(nested.items, offset);
-  }
-}
-
-/**
- * Renders admin-authored blog markdown as sanitized HTML. No "use client" —
- * isomorphic-dompurify works in both server and browser rendering, so this
- * can be dropped straight into a Server Component (the public blog pages)
- * without forcing a client-only render boundary around the post body.
+ * Renders admin-authored markdown as safe HTML (see `lib/markdown.ts`). No
+ * "use client" — it is plain string work, so this can be dropped straight into
+ * a Server Component (the public blog pages) without forcing a client-only
+ * render boundary around the post body.
  */
 export function MarkdownContent({
   markdown,
@@ -87,18 +49,6 @@ export function MarkdownContent({
    */
   dropTitle?: string;
 }) {
-  const tokens = marked.lexer(markdown);
-
-  if (dropTitle) {
-    const first = tokens.find((t) => t.type !== "space");
-    if (first && isHeading(first) && sameText(headingText(first), dropTitle)) {
-      tokens.splice(tokens.indexOf(first), 1);
-    }
-  }
-
-  if (headingOffset > 0) demoteHeadings(tokens, headingOffset);
-
-  const raw = marked.parser(tokens, { async: false, gfm: true, breaks: true });
-  const html = DOMPurify.sanitize(raw);
+  const html = renderMarkdown(markdown, { headingOffset, dropTitle });
   return <div className={cn(PROSE_STYLES, className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
