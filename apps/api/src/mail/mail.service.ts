@@ -28,7 +28,7 @@ export class MailService {
     const apiKey = config.get('RESEND_API_KEY', { infer: true });
     this.resend = apiKey ? new Resend(apiKey) : null;
     this.from = config.get('MAIL_FROM_EMAIL', { infer: true });
-    this.webUrl = config.get('WEB_URL', { infer: true }).replace(/\/$/, '');
+    this.webUrl = config.get('WEB_URL', { infer: true });
 
     if (!this.resend) {
       this.logger.warn(

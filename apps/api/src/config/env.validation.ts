@@ -1,4 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
+
+/** The live site. Mirrors `PRODUCTION_URL` in apps/web/src/lib/seo.ts. */
+const PRODUCTION_WEB_URL = 'https://www.thenurturemoms.com';
 
 // Fail fast at boot if the environment is misconfigured.
 const envSchema = z.object({
@@ -9,7 +13,12 @@ const envSchema = z.object({
   // The web app's own origin (no trailing slash) - used to build links that
   // go out in emails (e.g. the password-reset link), since the API can't
   // infer it from CORS_ORIGIN (that's an allowlist, possibly several origins).
-  WEB_URL: z.string().url().default('http://localhost:4000'),
+  // See the production fallback in validateEnv.
+  WEB_URL: z
+    .string()
+    .url()
+    .default('http://localhost:4000')
+    .transform((url) => url.replace(/\/+$/, '')),
 
   JWT_ACCESS_SECRET: z.string().min(1),
   JWT_REFRESH_SECRET: z.string().min(1),
@@ -87,5 +96,38 @@ export function validateEnv(config: Record<string, unknown>): Env {
       );
     }
   }
+  if (parsed.data.NODE_ENV === 'production') {
+    const logger = new Logger('Env');
+    // WEB_URL is filled in by hand on the host, and its default only suits
+    // development. Forgetting it would email customers password-reset links to
+    // their own machine, so production never uses a localhost address.
+    if (isLocalUrl(parsed.data.WEB_URL)) {
+      logger.warn(
+        `WEB_URL is unset or points at localhost - using ${PRODUCTION_WEB_URL} for email links`,
+      );
+      parsed.data.WEB_URL = PRODUCTION_WEB_URL;
+    }
+    // Resend's shared test sender only delivers to the Resend account's own
+    // address, so real customers would silently get nothing.
+    if (
+      parsed.data.RESEND_API_KEY &&
+      parsed.data.MAIL_FROM_EMAIL.toLowerCase().endsWith('@resend.dev')
+    ) {
+      logger.warn(
+        'MAIL_FROM_EMAIL is the Resend test sender - customers will not receive email. Set it to an address on the verified domain',
+      );
+    }
+  }
   return parsed.data;
+}
+
+function isLocalUrl(url: string): boolean {
+  const { hostname } = new URL(url);
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    hostname === '0.0.0.0' ||
+    hostname.startsWith('127.')
+  );
 }
