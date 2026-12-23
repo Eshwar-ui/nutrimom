@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 // Rejected is browsable so a listing taken down (or turned down) can be found
 // again and reinstated — otherwise it is only reachable under "All".
-const filters = ["PENDING", "APPROVED", "REJECTED", "SOLD", "ALL"] as const;
+const filters = ["PENDING", "APPROVED", "REJECTED", "INACTIVE", "SOLD", "ALL"] as const;
 
 export default function AdminListingsPage() {
   const qc = useQueryClient();
@@ -59,7 +59,7 @@ export default function AdminListingsPage() {
         </Link>
       </header>
 
-      <div className="mb-6 flex gap-2">
+      <div className="mb-6 flex flex-wrap gap-2">
         {filters.map((f) => (
           <button key={f} onClick={() => setFilter(f)}
             className={cn("rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
@@ -111,19 +111,18 @@ export default function AdminListingsPage() {
                   </>
                 )}
                 {l.status === "APPROVED" && (
-                  <>
-                    <Button variant="ghost" size="icon" aria-label="Toggle featured"
-                      onClick={() => feature.mutate({ id: l.id, isFeatured: !l.isFeatured })}>
-                      <Star className={l.isFeatured ? "h-4 w-4 fill-gold text-gold" : "h-4 w-4"} />
-                    </Button>
-                    {/* Pulling a live listing that breaks policy — the one
-                        moderation action the marketplace promises but had no
-                        control for. */}
-                    <Button variant="ghost" size="icon" aria-label="Take down"
-                      onClick={() => setRejecting({ id: l.id, title: l.title, mode: "takedown" })}>
-                      <Ban className="h-4 w-4 text-danger" />
-                    </Button>
-                  </>
+                  <Button variant="ghost" size="icon" aria-label="Toggle featured"
+                    onClick={() => feature.mutate({ id: l.id, isFeatured: !l.isFeatured })}>
+                    <Star className={l.isFeatured ? "h-4 w-4 fill-gold text-gold" : "h-4 w-4"} />
+                  </Button>
+                )}
+                {/* Pulling a listing that breaks policy. A deactivated one too,
+                    or its seller could simply put it back on sale. */}
+                {(l.status === "APPROVED" || l.status === "INACTIVE") && (
+                  <Button variant="ghost" size="icon" aria-label="Take down"
+                    onClick={() => setRejecting({ id: l.id, title: l.title, mode: "takedown" })}>
+                    <Ban className="h-4 w-4 text-danger" />
+                  </Button>
                 )}
                 {l.status === "REJECTED" && (
                   <Button variant="ghost" size="icon" aria-label="Reinstate"

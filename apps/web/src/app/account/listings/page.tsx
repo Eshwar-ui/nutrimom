@@ -3,9 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2 } from "lucide-react";
-import { formatPaise, type Listing } from "@nutrimom/shared";
-import { authedRequest } from "@/lib/api";
+import { CheckCheck, CirclePause, Plus, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import {
+  formatPaise,
+  type OwnerListing,
+  type SellerListingStatusInput,
+} from "@nutrimom/shared";
+import { ApiError, authedRequest } from "@/lib/api";
+import { toast } from "@/lib/toast-store";
 import { useRequireAuth } from "@/lib/use-auth";
 import { Card } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
@@ -18,7 +23,47 @@ interface SellerStats {
   approved: number;
   sold: number;
   rejected: number;
+  inactive: number;
   totalRevenueInPaise: number;
+}
+
+type SellerStatus = SellerListingStatusInput["status"];
+
+// Going back on sale needs an active plan, so she hears that before the tap.
+const UNDO_NOTE = "You can put it back on sale while your membership is active.";
+
+/** The status moves open to the seller, from where the listing is now. */
+const STATUS_ACTIONS: Record<
+  SellerStatus,
+  { label: string; icon: typeof CheckCheck; done: string; confirm?: (title: string) => string }
+> = {
+  SOLD: {
+    label: "Mark as sold",
+    icon: CheckCheck,
+    done: "Marked as sold. Buyers can no longer order it.",
+    confirm: (title) =>
+      `Mark "${title}" as sold? Buyers won't be able to order it. ${UNDO_NOTE}`,
+  },
+  INACTIVE: {
+    label: "Deactivate",
+    icon: CirclePause,
+    done: "Deactivated. Buyers can't see it until you put it back on sale.",
+    confirm: (title) =>
+      `Deactivate "${title}"? Buyers won't see it. ${UNDO_NOTE}`,
+  },
+  APPROVED: {
+    label: "Put back on sale",
+    icon: RotateCcw,
+    done: "Back on sale.",
+  },
+};
+
+function statusActionsFor(listing: OwnerListing): SellerStatus[] {
+  if (listing.status === "APPROVED") return ["SOLD", "INACTIVE"];
+  if (listing.status === "INACTIVE") return ["APPROVED", "SOLD"];
+  // Only her own "sold" can be undone, never a sale paid for here.
+  if (listing.status === "SOLD" && listing.markedSoldBySeller) return ["APPROVED"];
+  return [];
 }
 
 export default function MyListingsPage() {
@@ -27,7 +72,7 @@ export default function MyListingsPage() {
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["my-listings"],
-    queryFn: () => authedRequest<Listing[]>("/seller/listings"),
+    queryFn: () => authedRequest<OwnerListing[]>("/seller/listings"),
     enabled: ready,
   });
 
@@ -37,9 +82,29 @@ export default function MyListingsPage() {
     enabled: ready,
   });
 
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["my-listings"] });
+    void qc.invalidateQueries({ queryKey: ["seller-stats"] });
+  };
+
   const remove = useMutation({
     mutationFn: (id: string) => authedRequest(`/seller/listings/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["my-listings"] }),
+    onSuccess: refresh,
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : "Couldn't delete this listing."),
+  });
+
+  const setStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: SellerStatus }) =>
+      authedRequest<OwnerListing>(`/seller/listings/${id}/status`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    onSuccess: (_, { status }) => toast.success(STATUS_ACTIONS[status].done),
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : "Couldn't update this listing."),
+    // On an error too: it usually means the listing changed under the page.
+    onSettled: refresh,
   });
 
   if (!ready) return <PageSkeleton rows={4} />;
@@ -53,11 +118,12 @@ export default function MyListingsPage() {
       />
 
       {stats && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <StatTile label="Live" value={stats.approved} />
           <StatTile label="Sold" value={stats.sold} />
           <StatTile label="Pending review" value={stats.pending} />
           <StatTile label="Not approved" value={stats.rejected} />
+          <StatTile label="Deactivated" value={stats.inactive} />
           <StatTile label="Revenue" value={formatPaise(stats.totalRevenueInPaise)} />
         </div>
       )}
@@ -71,7 +137,7 @@ export default function MyListingsPage() {
       ) : (
         <div className="space-y-3">
           {data.map((l) => (
-            <Card key={l.id} className="flex items-center gap-4 p-4">
+            <Card key={l.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
                 {l.images[0] && (
                   <Image
@@ -99,11 +165,13 @@ export default function MyListingsPage() {
                 <ListingStatusBadge status={l.status} />
               </div>
               <div className="flex shrink-0 gap-1">
-                <Link href={`/account/listings/${l.id}/edit`} aria-label="Edit" className={buttonVariants({ variant: "ghost", size: "icon" })}><Pencil className="h-4 w-4" /></Link>
+                {l.status !== "SOLD" && (
+                  <Link href={`/account/listings/${l.id}/edit`} aria-label={`Edit ${l.title}`} className={buttonVariants({ variant: "ghost", size: "icon" })}><Pencil className="h-4 w-4" /></Link>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Delete"
+                  aria-label={`Delete ${l.title}`}
                   onClick={() => {
                     if (window.confirm(`Delete "${l.title}"? This can't be undone.`)) remove.mutate(l.id);
                   }}
@@ -111,6 +179,29 @@ export default function MyListingsPage() {
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
+              {statusActionsFor(l).length > 0 && (
+                <div className="flex w-full flex-wrap gap-2 sm:pl-20">
+                  {statusActionsFor(l).map((status) => {
+                    const { label, icon: Icon, confirm } = STATUS_ACTIONS[status];
+                    return (
+                      <Button
+                        key={status}
+                        variant="outline"
+                        size="sm"
+                        aria-label={`${label}: ${l.title}`}
+                        disabled={setStatus.isPending && setStatus.variables?.id === l.id}
+                        onClick={() => {
+                          if (!confirm || window.confirm(confirm(l.title))) {
+                            setStatus.mutate({ id: l.id, status });
+                          }
+                        }}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden /> {label}
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
             </Card>
           ))}
         </div>

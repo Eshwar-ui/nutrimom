@@ -39,14 +39,18 @@ export async function getServicePackages(
 
 /**
  * Active, unexpired partner offers. The API filters expiry at read time, but
- * a cached copy can outlive an offer by up to the revalidate window — callers
- * rendering a coupon should still hide one whose `expiresAt` has passed.
+ * a cached copy can outlive an offer by up to the revalidate window, so expiry
+ * is checked again here — a coupon past its date must never be shown as live.
  */
 export async function getPartnerOffers(): Promise<PartnerOffer[]> {
   try {
-    return await request<PartnerOffer[]>("/offers", {
+    const offers = await request<PartnerOffer[]>("/offers", {
       revalidate: REVALIDATE_SECONDS,
     });
+    const now = Date.now();
+    return offers.filter(
+      (o) => !o.expiresAt || new Date(o.expiresAt).getTime() > now,
+    );
   } catch {
     return [];
   }

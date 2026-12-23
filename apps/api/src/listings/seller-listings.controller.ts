@@ -18,8 +18,10 @@ import { extname } from 'node:path';
 import {
   listingInputSchema,
   listingUpdateSchema,
+  sellerListingStatusSchema,
   type ListingInput,
   type ListingUpdateInput,
+  type SellerListingStatusInput,
 } from '@nutrimom/shared';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import {
@@ -99,6 +101,16 @@ export class SellerListingsController {
     @Body(new ZodValidationPipe(listingUpdateSchema)) dto: ListingUpdateInput,
   ) {
     return this.listings.update(user.id, id, dto);
+  }
+
+  @Patch(':id/status')
+  setStatus(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(sellerListingStatusSchema))
+    dto: SellerListingStatusInput,
+  ) {
+    return this.listings.setSellerStatus(user.id, id, dto);
   }
 
   @Delete(':id')

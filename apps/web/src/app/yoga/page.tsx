@@ -30,7 +30,7 @@ import { PackagePricing } from "@/components/package-pricing";
 import { ServiceFaqs } from "@/components/service-faqs";
 import { MarkdownContent } from "@/components/markdown-content";
 import { TrackedExternalLink, TrackedLink } from "@/components/tracked-link";
-import { bookingPhone, bookingWhatsappUrl } from "@/lib/booking";
+import { bookingPhone, bookingWhatsappUrl, bookNowNote } from "@/lib/booking";
 import { getFaqs, getServicePackages, getSiteContent } from "@/lib/content";
 import { ENQUIRY_SERVICE_SLUGS } from "@/lib/site-nav";
 import { SERVICE_OG_IMAGES, pageMetadata } from "@/lib/seo";
@@ -237,13 +237,13 @@ export default async function YogaPage() {
 
         <PackagePricing
           heading="Packages & pricing"
-          intro="Choose one practice, or bring both together. Book Now opens WhatsApp with your package and price already filled in — there's nothing to pay online here."
+          intro={`Choose one practice, or bring both together. ${bookNowNote(phone)}`}
           packages={yogaPackages}
           groups={YOGA_GROUPS}
           groupCopy={GROUP_COPY}
           phone={phone}
           featureBestValue
-          footnote="We'll confirm your batch timings with you on WhatsApp after you book."
+          footnote={`We'll confirm your batch timings with you${phone ? " on WhatsApp" : ""} after you book.`}
         >
           {sessionPolicy && (
             <div className="mx-auto mt-10 max-w-3xl rounded-card border border-border bg-surface-2 p-6 sm:p-8">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgePercent, ExternalLink, Eye, EyeOff, Pencil, Plus, Store, Trash2 } from "lucide-react";
 import {
+  DEFAULT_OFFER_BUTTON_LABEL,
   partnerOfferInputSchema,
   type PartnerOffer,
   type PartnerOfferInput,
@@ -44,10 +45,12 @@ function offerToInput(offer: PartnerOffer): PartnerOfferInput {
   return {
     brandName: offer.brandName,
     logoUrl: offer.logoUrl,
+    imageUrl: offer.imageUrl,
     description: offer.description,
     benefit: offer.benefit,
     couponCode: offer.couponCode,
     url: offer.url,
+    buttonLabel: offer.buttonLabel,
     isAffiliate: offer.isAffiliate,
     expiresAt: offer.expiresAt,
     isActive: offer.isActive,
@@ -104,7 +107,7 @@ export default function AdminOffersPage() {
     return (
       <div>
         <AdminPageHeader
-          eyebrow="Offers"
+          eyebrow="Discounts"
           title={editing.offer ? `Edit ${editing.offer.brandName}` : "New partner offer"}
           description="Only add a benefit you have verified with the brand. Expired offers disappear from the site automatically."
         />
@@ -129,7 +132,7 @@ export default function AdminOffersPage() {
       <AdminPageHeader
         eyebrow="Content"
         title="Partner offers"
-        description="Discounts from partner brands on the Exclusive Offers page. Expired offers stay listed here, marked, but never show on the site."
+        description="Discounts from partner brands on the Discounts page and the homepage. Expired offers stay listed here, marked, but never show on the site."
         action={
           <Button onClick={() => setEditing({})}>
             <Plus className="h-4 w-4" /> New offer
@@ -150,7 +153,7 @@ export default function AdminOffersPage() {
         <StatePanel
           icon={BadgePercent}
           title="No partner offers yet"
-          description="The offers page stays hidden until the first offer is added."
+          description="Until you add one, the Discounts page says new offers are on their way."
           action={<Button onClick={() => setEditing({})}><Plus className="h-4 w-4" /> New offer</Button>}
         />
       ) : (
@@ -223,7 +226,7 @@ export default function AdminOffersPage() {
       {deleting && (
         <ConfirmDeleteDialog
           title={`Delete the ${deleting.brandName} offer?`}
-          description="It disappears from the offers page straight away. This can't be undone."
+          description="It disappears from the site straight away. This can't be undone."
           pending={remove.isPending}
           onCancel={() => setDeleting(null)}
           onConfirm={() => remove.mutate(deleting)}
@@ -245,10 +248,12 @@ function OfferEditor({
   const [form, setForm] = useState({
     brandName: initial?.brandName ?? "",
     logoUrl: initial?.logoUrl ?? "",
+    imageUrl: initial?.imageUrl ?? "",
     description: initial?.description ?? "",
     benefit: initial?.benefit ?? "",
     couponCode: initial?.couponCode ?? "",
     url: initial?.url ?? "",
+    buttonLabel: initial?.buttonLabel ?? "",
     isAffiliate: initial?.isAffiliate ?? false,
     expiresAt: isoToLocalInput(initial?.expiresAt),
     isActive: initial?.isActive ?? true,
@@ -305,6 +310,9 @@ function OfferEditor({
         <Field label="Logo" id="offer-logo" error={issues.logoUrl} className="sm:col-span-2">
           <AdminImageField id="offer-logo" value={form.logoUrl} onChange={(url) => set("logoUrl", url)} aspect="square" fit="contain" />
         </Field>
+        <Field label="Product image" id="offer-image" error={issues.imageUrl} helper="Optional, shown across the top of the card." className="sm:col-span-2">
+          <AdminImageField id="offer-image" value={form.imageUrl} onChange={(url) => set("imageUrl", url)} />
+        </Field>
         <Field label="Description" id="offer-description" error={issues.description} className="sm:col-span-2">
           <Textarea id="offer-description" rows={3} maxLength={500} value={form.description} aria-invalid={!!issues.description} onChange={(e) => set("description", e.target.value)} placeholder="Organic, freshly made baby food delivered weekly across Hyderabad." />
         </Field>
@@ -318,11 +326,14 @@ function OfferEditor({
         <Field label="Verified benefit" id="offer-benefit" error={issues.benefit}>
           <Input id="offer-benefit" value={form.benefit} maxLength={120} aria-invalid={!!issues.benefit} onChange={(e) => set("benefit", e.target.value)} placeholder="15% off your first order" />
         </Field>
-        <Field label="Coupon code" id="offer-code" error={issues.couponCode} helper="Optional — mothers get a Copy button.">
-          <Input id="offer-code" value={form.couponCode} maxLength={40} aria-invalid={!!issues.couponCode} onChange={(e) => set("couponCode", e.target.value.toUpperCase())} placeholder="NURTURE15" className="font-mono" />
+        <Field label="Coupon code" id="offer-code" error={issues.couponCode} helper="Optional. Type it exactly as the brand gave it, including capitals.">
+          <Input id="offer-code" value={form.couponCode} maxLength={40} aria-invalid={!!issues.couponCode} onChange={(e) => set("couponCode", e.target.value)} placeholder="NURTURE15" className="font-mono" />
         </Field>
-        <Field label="Expires" id="offer-expires" error={issues.expiresAt} helper="Your local time. Blank means no expiry." className="sm:col-span-2">
-          <Input id="offer-expires" type="datetime-local" value={form.expiresAt} aria-invalid={!!issues.expiresAt} onChange={(e) => set("expiresAt", e.target.value)} className="max-w-xs" />
+        <Field label="Button text" id="offer-button" error={issues.buttonLabel} helper={`Blank shows “${DEFAULT_OFFER_BUTTON_LABEL}”.`}>
+          <Input id="offer-button" value={form.buttonLabel} maxLength={30} aria-invalid={!!issues.buttonLabel} onChange={(e) => set("buttonLabel", e.target.value)} placeholder={DEFAULT_OFFER_BUTTON_LABEL} />
+        </Field>
+        <Field label="Expires" id="offer-expires" error={issues.expiresAt} helper="Your local time. Blank means no expiry.">
+          <Input id="offer-expires" type="datetime-local" value={form.expiresAt} aria-invalid={!!issues.expiresAt} onChange={(e) => set("expiresAt", e.target.value)} />
         </Field>
         {alreadyExpired && (
           <div className="sm:col-span-2">

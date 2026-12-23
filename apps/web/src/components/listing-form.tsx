@@ -170,6 +170,11 @@ export function ListingForm({ initial, listingId }: { initial?: OwnerListing; li
           Changing only the city, locality, PIN or delivery keeps your listing live. Any other change sends it back for a quick review first.
         </p>
       )}
+      {initial?.status === "INACTIVE" && (
+        <p className="mx-6 mt-6 rounded-xl bg-sage/40 px-4 py-3 text-sm text-sage-ink sm:mx-8">
+          This listing is deactivated. Changing only the city, locality, PIN or delivery keeps it that way. Any other change sends it for a quick review, and it goes back on sale once approved.
+        </p>
+      )}
       {error && <p role="alert" className="mx-6 mt-6 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger sm:mx-8">{error}</p>}
       <div className="sticky bottom-0 flex flex-col-reverse gap-3 border-t border-border bg-surface/95 p-5 backdrop-blur-xl sm:flex-row sm:justify-end sm:p-6">
         <Button size="lg" variant="ghost" onClick={() => router.back()}>Cancel</Button>

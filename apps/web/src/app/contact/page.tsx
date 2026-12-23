@@ -107,7 +107,7 @@ export default async function ContactPage({
       body:
         published && profile
           ? `${profile.legalEntityName}. ${profile.registeredAddress}. ${profile.supportEmail} · ${profile.supportPhone}`
-          : "Operator and registered contact details will be published here before public launch.",
+          : "Our registered business details will appear here soon. Until then, send us a message with the form and we'll reply.",
       paper: "bg-lavender/50",
       sticker: "bg-lavender text-lavender-ink",
       rotate: "-rotate-1",

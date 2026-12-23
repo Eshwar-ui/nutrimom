@@ -28,6 +28,8 @@ export type AnalyticsEvent =
   | "package_book_click"
   /** Enquire on a priced package — the on-site form, with the package attached. */
   | "package_enquire_click"
+  /** Home → the Discounts page, from the button or a brand tile. */
+  | "offers_explore_click"
   /** A partner coupon code copied on /offers. */
   | "offer_copy"
   /** Shop Now on a partner offer — the click-out to the brand's site. */

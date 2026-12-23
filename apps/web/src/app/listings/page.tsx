@@ -20,6 +20,7 @@ import { ListingCard } from "@/components/listing-card";
 import { ListingsSort } from "@/components/listings-sort";
 import { ListingsFilters, ListingsFilterSheet } from "@/components/listings-filters";
 import { ActiveFilterChips } from "@/components/active-filter-chips";
+import { BuyOrDonate } from "@/components/buy-or-donate";
 import {
   FILTER_KEYS,
   cleanListingsParams,
@@ -111,7 +112,10 @@ export default async function ListingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <Container className="py-8 sm:py-12">
-      <h1 className="font-display text-4xl font-semibold tracking-[-0.035em] text-foreground sm:text-5xl">Shop preloved</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-4xl font-semibold tracking-[-0.035em] text-foreground sm:text-5xl">Shop preloved</h1>
+        <BuyOrDonate current="buy" />
+      </div>
       {/* Keyed on the query so changing a filter shows the skeleton again
           rather than holding the previous results in place. */}
       <Suspense key={JSON.stringify(sp)} fallback={<ListingsSkeleton />}>

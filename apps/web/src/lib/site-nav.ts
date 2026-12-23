@@ -210,7 +210,7 @@ const ABOUT_CHILDREN: NavLink[] = [
  * The last one is not in this list: the header renders it as the highlighted
  * "Book a Session" button (BOOK_SESSION_HREF), so it stays visible next to the
  * account controls instead of competing with the eight links. Labels are the
- * short forms the brief allows ("Preloved", "Offers"), which is what lets all
+ * short forms the brief allows ("Preloved", "Discounts"), which is what lets all
  * eight fit on one line at 1280px.
  */
 export const PRIMARY_NAV: readonly NavItem[] = [
@@ -220,7 +220,7 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   { href: "/community", label: "Mom Community" },
   { href: "/preloved", label: "Preloved", children: PRELOVED_CHILDREN },
   { href: "/resources", label: "Resources", children: RESOURCES_CHILDREN },
-  { href: "/offers", label: "Offers" },
+  { href: "/offers", label: "Discounts" },
   { href: "/about", label: "About", children: ABOUT_CHILDREN },
 ] as const;
 
@@ -270,6 +270,7 @@ export const FOOTER_COLUMNS: readonly { title: string; links: NavLink[] }[] = [
       { href: "/nutrition", label: "Nutrition" },
       { href: "/nutrition/starting-solids", label: "Starting Solids" },
       { href: "/community", label: "Community" },
+      { href: "/offers", label: "Discounts" },
       { href: "/resources", label: "Free guides" },
       { href: "/journal", label: "Journal" },
       { href: "/faq", label: "FAQs" },

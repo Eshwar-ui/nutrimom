@@ -13,7 +13,7 @@ import {
 import { FreeGuideCallout } from "@/components/resource-cards";
 import { PackagePricing } from "@/components/package-pricing";
 import { ServiceFaqs } from "@/components/service-faqs";
-import { bookingPhone, bookingWhatsappUrl } from "@/lib/booking";
+import { bookingPhone, bookingWhatsappUrl, bookNowNote } from "@/lib/booking";
 import { getFaqs, getServicePackages } from "@/lib/content";
 import { SERVICE_OG_IMAGES, pageMetadata } from "@/lib/seo";
 import { breadcrumbJsonLd, serviceJsonLd } from "@/lib/structured-data";
@@ -193,7 +193,7 @@ export default async function NutritionPage() {
 
       <PackagePricing
         heading="Pricing"
-        intro="Book Now opens WhatsApp with your package and price already filled in — there's nothing to pay online here."
+        intro={bookNowNote(phone)}
         packages={nutritionPackages}
         groups={NUTRITION_GROUPS}
         groupCopy={GROUP_COPY}

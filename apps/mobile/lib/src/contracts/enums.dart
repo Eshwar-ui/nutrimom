@@ -93,7 +93,9 @@ enum ListingStatus {
   approved('APPROVED'),
   rejected('REJECTED'),
   reserved('RESERVED'),
-  sold('SOLD');
+  sold('SOLD'),
+  // Switched off by its seller; never sent to a buyer.
+  inactive('INACTIVE');
 
   const ListingStatus(this.wire);
   final String wire;

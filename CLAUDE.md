@@ -201,7 +201,7 @@ first, polish after.
 > category reassignment; a markdown Blog CMS (`BlogPost` model, public `/blog` + `/blog/:slug`, full
 > admin CRUD + publish/unpublish preserving first-publish date across republish cycles,
 > `MarkdownContent` render component — hit and fixed an SSR crash from plain `dompurify` needing
-> `window`/jsdom by switching to `isomorphic-dompurify`); the "Send us a message" contact form now
+> `window`/jsdom by switching to `isomorphic-dompurify`, itself since removed — see 2026-12-24); the "Send us a message" contact form now
 > actually persists (`ContactMessage` model, public rate-limited `POST /contact`, was previously a
 > pure front-end mock) and surfaces in `admin/messages` with NEW→READ→RESPONDED tracking. **All 13
 > backlog items now shipped** — see [BACKLOG-PLAN.md](BACKLOG-PLAN.md) for full detail; nothing from
@@ -793,3 +793,36 @@ like a page that had failed to load. Only the gated area waits now, and the quer
 **Also:** the four-pillar cards were duplicated by hand on `/about`. Extracted to
 [pillar-cards.tsx](apps/web/src/components/pillar-cards.tsx), used by both the home page and
 `/about`, with a `source` prop so `pillar_click` can be read per entry point.
+
+---
+
+## Discounts page & seller listing status (2026-12-24)
+
+> Closes the items in the client's brief that needed nothing from the client. 306/306 API tests,
+> 195/195 shared, 40 live checks against a throwaway Postgres (never the shared database).
+
+**1. Discounts.** The menu item is "Discounts" and the page is "Exclusive Offers for Moms", still at
+`/offers`. The home page shows up to four live offers and hides the section when there are none.
+`PartnerOffer` gained `imageUrl` and `buttonLabel` (default "Shop Now"). The four brands were
+inserted by migration and are ordinary rows from then on, edited at `/admin/offers`. **Coupon codes
+keep the case they are typed in.** Soul Slings shows no percentage and no affiliate mark because
+the client has not confirmed either.
+
+**2. Seller listing status.** `PATCH /seller/listings/:id/status` takes `SOLD`, `INACTIVE` or
+`APPROVED`. Only a listing that has already passed review can move, so it is not a way round
+moderation. Going back on sale runs `assertCanList`, so it needs a verified seller with an active
+plan. **An item sold through an order can never be put back**: those keep `holdOrderId`, and
+`OwnerListing.markedSoldBySeller` tells the two kinds of SOLD apart. A content edit on an INACTIVE
+listing goes to PENDING; a location-only edit leaves it INACTIVE. An admin can take an INACTIVE
+listing down but not publish it.
+
+**3. "Buy or donate"** is a switch between the shop and the donation form, not a grid filter,
+because donations are matched by an admin and never listed.
+
+**4. Markdown renders without jsdom, and production never emails localhost links** (`3a2daf8`,
+`8f7c8c2`). `isomorphic-dompurify` pulled in jsdom, which broke the pages that render markdown on
+the server.
+
+**Testing locally:** `apps/api/.env` points at the live database. To test writes, start the built
+API from a folder with no `.env` and pass every variable yourself. Set `RESEND_BASE_URL` to a dead
+address too, or order emails will still be attempted.

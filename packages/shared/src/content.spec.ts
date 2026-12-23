@@ -82,6 +82,31 @@ describe("partnerOfferInputSchema", () => {
     ).toBe(false);
   });
 
+  it("keeps a coupon code's own capitals", () => {
+    expect(
+      partnerOfferInputSchema.parse({ ...base, couponCode: "nurturemom15" })
+        .couponCode,
+    ).toBe("nurturemom15");
+  });
+
+  it("accepts a product image and button text, or neither", () => {
+    expect(
+      partnerOfferInputSchema.safeParse({
+        ...base,
+        imageUrl: "https://littlesprouts.example/jar.jpg",
+        buttonLabel: "Shop on Amazon",
+      }).success,
+    ).toBe(true);
+    expect(
+      partnerOfferInputSchema.safeParse({ ...base, imageUrl: "", buttonLabel: "" })
+        .success,
+    ).toBe(true);
+    expect(
+      partnerOfferInputSchema.safeParse({ ...base, buttonLabel: "x".repeat(31) })
+        .success,
+    ).toBe(false);
+  });
+
   it("accepts a cleared coupon and expiry", () => {
     expect(
       partnerOfferInputSchema.safeParse({

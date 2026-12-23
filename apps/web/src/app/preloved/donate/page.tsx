@@ -1,6 +1,7 @@
 import { BookOpen, ClipboardList, Gift, HandHeart, Heart, PhoneCall, ShieldAlert, Shirt, ToyBrick } from "lucide-react";
 import { Container } from "@/components/ui/primitives";
 import { ServiceHero } from "@/components/service-sections";
+import { BuyOrDonate } from "@/components/buy-or-donate";
 import { DonationForm } from "@/components/donation-form";
 import { JsonLd } from "@/components/json-ld";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -48,6 +49,9 @@ export default function DonatePage() {
         ])}
       />
       <Container className="py-12 sm:py-16">
+        <div className="mb-6 flex justify-end">
+          <BuyOrDonate current="donate" />
+        </div>
         <ServiceHero
           eyebrow="Pass it on"
           title="Donate an item"

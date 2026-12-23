@@ -19,7 +19,7 @@ const tabs = [
   { href: "/admin/donations", label: "Donations", icon: HandHeart },
   // Site content (REDESIGN-PLAN 1d) — what the public pages render.
   { href: "/admin/services", label: "Services & prices", icon: IndianRupee },
-  { href: "/admin/offers", label: "Offers", icon: BadgePercent },
+  { href: "/admin/offers", label: "Discounts", icon: BadgePercent },
   { href: "/admin/faqs", label: "FAQs", icon: CircleHelp },
   { href: "/admin/testimonials", label: "Testimonials", icon: Quote },
   { href: "/admin/content", label: "Site content", icon: PanelsTopLeft },

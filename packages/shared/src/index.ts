@@ -44,6 +44,8 @@ export const ListingStatus = {
   REJECTED: "REJECTED",
   RESERVED: "RESERVED",
   SOLD: "SOLD",
+  // Switched off by its seller. Never visible to buyers.
+  INACTIVE: "INACTIVE",
 } as const;
 export type ListingStatus =
   (typeof ListingStatus)[keyof typeof ListingStatus];
@@ -818,7 +820,26 @@ export interface Listing {
  */
 export interface OwnerListing extends Listing {
   pincode: string | null;
+  /**
+   * SOLD because the seller marked it so, with no order here behind it. The
+   * only kind of sold listing she can put back on sale.
+   */
+  markedSoldBySeller: boolean;
 }
+
+/**
+ * The status changes a seller makes to her own listing: mark it sold, switch
+ * it off, or put it back on sale. Which move is allowed from which status is
+ * decided by ListingsService.setSellerStatus.
+ */
+export const sellerListingStatusSchema = z.object({
+  status: z.enum([
+    ListingStatus.SOLD,
+    ListingStatus.INACTIVE,
+    ListingStatus.APPROVED,
+  ]),
+});
+export type SellerListingStatusInput = z.infer<typeof sellerListingStatusSchema>;
 
 export const listingQuerySchema = z.object({
   category: z.string().optional(), // category slug
@@ -1856,11 +1877,15 @@ export interface PartnerOffer {
   id: string;
   brandName: string;
   logoUrl: string | null;
+  /** Product photo across the top of the card. */
+  imageUrl: string | null;
   description: string;
   /** The verified discount, e.g. "15% off your first order". */
   benefit: string;
   couponCode: string | null;
   url: string;
+  /** The shop button's text. Null means DEFAULT_OFFER_BUTTON_LABEL. */
+  buttonLabel: string | null;
   /** Affiliate links render rel="sponsored" with an "Affiliate link" chip. */
   isAffiliate: boolean;
   expiresAt: string | null;
@@ -1870,6 +1895,9 @@ export interface PartnerOffer {
   updatedAt: string;
 }
 
+/** What the shop button says when an offer has no text of its own. */
+export const DEFAULT_OFFER_BUTTON_LABEL = "Shop Now";
+
 export const partnerOfferInputSchema = z.object({
   brandName: z
     .string()
@@ -1877,6 +1905,7 @@ export const partnerOfferInputSchema = z.object({
     .min(2, "Enter the brand name")
     .max(80, "Keep the brand name to 80 characters or fewer"),
   logoUrl: blankable(imageUrl),
+  imageUrl: blankable(imageUrl),
   description: z
     .string()
     .trim()
@@ -1895,6 +1924,9 @@ export const partnerOfferInputSchema = z.object({
       .regex(/^\S*$/, "Coupon codes can't contain spaces"),
   ),
   url: httpsUrl("shop link"),
+  buttonLabel: blankable(
+    z.string().trim().max(30, "Keep the button text to 30 characters or fewer"),
+  ),
   isAffiliate: z.boolean().default(false),
   expiresAt: blankable(isoDateTime("Enter a valid expiry date")),
   isActive: z.boolean().default(true),

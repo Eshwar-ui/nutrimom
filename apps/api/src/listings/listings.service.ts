@@ -17,6 +17,7 @@ import type {
   OwnerListing,
   Paginated,
   SellerContact,
+  SellerListingStatusInput,
   SellerProfile,
 } from '@nutrimom/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -232,34 +233,40 @@ export class ListingsService {
     approved: number;
     sold: number;
     rejected: number;
+    inactive: number;
     totalRevenueInPaise: number;
   }> {
-    const [pending, approved, sold, rejected, revenue] = await Promise.all([
-      this.prisma.listing.count({
-        where: { sellerId: userId, status: 'PENDING' },
-      }),
-      this.prisma.listing.count({
-        where: { sellerId: userId, status: 'APPROVED' },
-      }),
-      this.prisma.listing.count({
-        where: { sellerId: userId, status: 'SOLD' },
-      }),
-      this.prisma.listing.count({
-        where: { sellerId: userId, status: 'REJECTED' },
-      }),
-      this.prisma.orderItem.aggregate({
-        where: {
-          sellerId: userId,
-          order: { status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] } },
-        },
-        _sum: { unitPriceInPaise: true },
-      }),
-    ]);
+    const [pending, approved, sold, rejected, inactive, revenue] =
+      await Promise.all([
+        this.prisma.listing.count({
+          where: { sellerId: userId, status: 'PENDING' },
+        }),
+        this.prisma.listing.count({
+          where: { sellerId: userId, status: 'APPROVED' },
+        }),
+        this.prisma.listing.count({
+          where: { sellerId: userId, status: 'SOLD' },
+        }),
+        this.prisma.listing.count({
+          where: { sellerId: userId, status: 'REJECTED' },
+        }),
+        this.prisma.listing.count({
+          where: { sellerId: userId, status: 'INACTIVE' },
+        }),
+        this.prisma.orderItem.aggregate({
+          where: {
+            sellerId: userId,
+            order: { status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] } },
+          },
+          _sum: { unitPriceInPaise: true },
+        }),
+      ]);
     return {
       pending,
       approved,
       sold,
       rejected,
+      inactive,
       totalRevenueInPaise: revenue._sum.unitPriceInPaise ?? 0,
     };
   }
@@ -326,11 +333,13 @@ export class ListingsService {
     // that is what moderation checks, and sending it back to PENDING would
     // take a seller's live listing off the market for a day just for fixing
     // a PIN — which is exactly the edit we're asking sellers to make.
-    const locationOnly =
-      existing.status === 'APPROVED' && !changesBeyondLocation(existing, input);
+    // INACTIVE follows the same rule: it was approved, and goes back on sale
+    // without a review, so new content has to be reviewed at the edit.
+    const wasApproved =
+      existing.status === 'APPROVED' || existing.status === 'INACTIVE';
+    const locationOnly = wasApproved && !changesBeyondLocation(existing, input);
     const status =
-      !locationOnly &&
-      (existing.status === 'REJECTED' || existing.status === 'APPROVED')
+      !locationOnly && (existing.status === 'REJECTED' || wasApproved)
         ? 'PENDING'
         : existing.status;
 
@@ -355,6 +364,60 @@ export class ListingsService {
       },
       include: withRefs,
     });
+    return toOwnerListingDto(row);
+  }
+
+  /**
+   * The seller's own switch: mark an item sold, take it off sale, or put it
+   * back. Only a listing that has already passed review can move, so none of
+   * these is a way round moderation, and one held for a buyer can't move at
+   * all. The write is guarded on the status, because a buyer can reserve the
+   * item between the read and the write.
+   */
+  async setSellerStatus(
+    userId: string,
+    id: string,
+    { status }: SellerListingStatusInput,
+  ): Promise<OwnerListing> {
+    await this.owned(userId, id);
+    // Back on sale is publishing, so it needs what creating a listing needs.
+    if (status === 'APPROVED') await this.assertCanList(userId);
+
+    const from: Record<
+      SellerListingStatusInput['status'],
+      Prisma.ListingWhereInput
+    > = {
+      SOLD: { status: { in: ['APPROVED', 'INACTIVE'] } },
+      INACTIVE: { status: 'APPROVED' },
+      APPROVED: {
+        OR: [
+          { status: 'INACTIVE' },
+          // Undoes the seller's own "sold", never a sale made here.
+          {
+            status: 'SOLD',
+            holdOrderId: null,
+            orderItems: {
+              none: {
+                order: { status: { in: ['PAID', 'SHIPPED', 'DELIVERED'] } },
+              },
+            },
+          },
+        ],
+      },
+    };
+
+    const { count } = await this.prisma.listing.updateMany({
+      where: { id, sellerId: userId, ...from[status] },
+      data: { status },
+    });
+    const row = await this.prisma.listing.findUniqueOrThrow({
+      where: { id },
+      include: withRefs,
+    });
+    // Already there (a double tap) is a success, not an error.
+    if (count === 0 && row.status !== status) {
+      throw new BadRequestException(sellerStatusRefusal(row.status));
+    }
     return toOwnerListingDto(row);
   }
 
@@ -387,11 +450,12 @@ export class ListingsService {
   // live: taking a policy-violating listing down, or reinstating one rejected
   // by mistake. RESERVED and SOLD are excluded because the item is spoken for
   // — moving it would pull an in-flight purchase out from under its buyer.
-  private static readonly MODERATABLE = [
-    'PENDING',
-    'APPROVED',
-    'REJECTED',
-  ] as const;
+  // An INACTIVE listing can be taken down, so its seller can't put it back,
+  // but not approved: whether it is on sale is the seller's choice.
+  private static readonly MODERATABLE = {
+    APPROVED: ['PENDING', 'APPROVED', 'REJECTED'],
+    REJECTED: ['PENDING', 'APPROVED', 'REJECTED', 'INACTIVE'],
+  } satisfies Record<ModerateListingInput['status'], ListingRecord['status'][]>;
 
   async moderate(id: string, dto: ModerateListingInput): Promise<Listing> {
     const before = await this.prisma.listing.findUnique({
@@ -403,7 +467,10 @@ export class ListingsService {
     // Still a guarded updateMany rather than a plain update: the status could
     // change between the read above and this write (a buyer reserving it).
     const { count } = await this.prisma.listing.updateMany({
-      where: { id, status: { in: [...ListingsService.MODERATABLE] } },
+      where: {
+        id,
+        status: { in: ListingsService.MODERATABLE[dto.status] },
+      },
       data: {
         status: dto.status,
         rejectionReason: dto.status === 'REJECTED' ? dto.reason : null,
@@ -418,7 +485,9 @@ export class ListingsService {
       throw new BadRequestException(
         existing.status === 'SOLD'
           ? 'This listing has sold and can no longer be moderated.'
-          : 'This listing is reserved for a buyer who is checking out. Wait for the hold to lapse, or cancel their order first.',
+          : existing.status === 'INACTIVE'
+            ? 'The seller has deactivated this listing. Only they can put it back on sale.'
+            : 'This listing is reserved for a buyer who is checking out. Wait for the hold to lapse, or cancel their order first.',
       );
     }
     const row = await this.prisma.listing.findUniqueOrThrow({
@@ -630,7 +699,29 @@ export function changesBeyondLocation(
 
 /** The seller's own view of a listing: the public DTO plus the PIN. */
 export function toOwnerListingDto(row: ListingRow): OwnerListing {
-  return { ...toListingDto(row), pincode: row.pincode };
+  return {
+    ...toListingDto(row),
+    pincode: row.pincode,
+    // An order that buys a listing keeps its hold on it, so a sold listing
+    // without one was marked sold by hand.
+    markedSoldBySeller: row.status === 'SOLD' && row.holdOrderId === null,
+  };
+}
+
+/** Why setSellerStatus refused, from the status the listing is really in. */
+function sellerStatusRefusal(status: ListingRecord['status']): string {
+  switch (status) {
+    case 'RESERVED':
+      return 'A buyer is checking out with this item right now. Try again once their hold ends.';
+    case 'SOLD':
+      return 'This item was sold through The Nurture Moms, so its status can’t be changed.';
+    case 'PENDING':
+      return 'This listing is still being reviewed. You can change its status once it is approved.';
+    case 'REJECTED':
+      return 'This listing wasn’t approved. Edit it to send it for review again.';
+    default:
+      return 'This listing can’t be changed to that status.';
+  }
 }
 
 export function toListingDto(row: ListingRow): Listing {

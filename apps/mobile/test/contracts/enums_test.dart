@@ -26,7 +26,7 @@ void main() {
     test('ListingStatus', () {
       expect(
         ListingStatus.values.map((e) => e.wire),
-        ['PENDING', 'APPROVED', 'REJECTED', 'RESERVED', 'SOLD'],
+        ['PENDING', 'APPROVED', 'REJECTED', 'RESERVED', 'SOLD', 'INACTIVE'],
       );
     });
 

@@ -4,7 +4,12 @@ import { ArrowRight, CalendarHeart } from "lucide-react";
 import type { Category, Listing, SiteContent } from "@nutrimom/shared";
 import { getCategories, getListings } from "@/lib/listings";
 import { getBusinessProfile } from "@/lib/business-profile";
-import { getServicePackages, getSiteContent, getTestimonials } from "@/lib/content";
+import {
+  getPartnerOffers,
+  getServicePackages,
+  getSiteContent,
+  getTestimonials,
+} from "@/lib/content";
 import { isOptimizableImage } from "@/lib/content-image";
 import { pageMetadata } from "@/lib/seo";
 import { BOOK_SESSION_HREF, TRUST_LINE } from "@/lib/site-nav";
@@ -18,6 +23,7 @@ import { ListingCard } from "@/components/listing-card";
 import { StageSelector, FindYourVillage } from "@/components/home-pillars";
 import { ServiceShowcase, BestValueTeaser } from "@/components/service-showcase";
 import { TestimonialsSection } from "@/components/testimonials";
+import { HomeOffers } from "@/components/home-offers";
 import { DecorativeElement } from "@/components/decorative-element";
 import { TrackedLink } from "@/components/tracked-link";
 import { cn } from "@/lib/utils";
@@ -64,12 +70,13 @@ export const metadata = pageMetadata({
 export default async function HomePage() {
   // Each read fails soft on its own, so one unreachable endpoint hides only
   // its own section rather than the page.
-  const [businessProfile, content, testimonials, comboPackages, latest, categories] =
+  const [businessProfile, content, testimonials, comboPackages, offers, latest, categories] =
     await Promise.all([
       getBusinessProfile(),
       getSiteContent(),
       getTestimonials(),
       getServicePackages("COMBO"),
+      getPartnerOffers(),
       // Newest approved first (the default sort) — every newly approved item
       // shows up here (roadmap #3).
       getListings({ pageSize: 4 })
@@ -209,6 +216,8 @@ export default async function HomePage() {
           </Container>
         </section>
       )}
+
+      <HomeOffers offers={offers} />
 
       {/* Closing band — the page ends on the whole community, not on the
           marketplace above it. */}

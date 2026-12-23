@@ -34,7 +34,8 @@ enum ListingStatus {
   APPROVED // live and buyable
   REJECTED
   RESERVED // temporarily held for a buyer
-  SOLD
+  SOLD // paid for here, or marked sold by its seller (then holdOrderId is null)
+  INACTIVE // approved, but switched off by its seller; not visible to buyers
 }
 
 enum OrderStatus {
@@ -632,10 +633,12 @@ model PartnerOffer {
   id          String    @id @default(cuid())
   brandName   String
   logoUrl     String?
+  imageUrl    String? // optional product photo shown across the top of the card
   description String
   benefit     String // the verified discount, e.g. "15% off your first order"
   couponCode  String?
   url         String // https only (validated in shared)
+  buttonLabel String? // e.g. "Shop on Amazon"; null shows DEFAULT_OFFER_BUTTON_LABEL
   // Affiliate links render with rel="sponsored" and an "Affiliate link" chip.
   isAffiliate Boolean   @default(false)
   expiresAt   DateTime?

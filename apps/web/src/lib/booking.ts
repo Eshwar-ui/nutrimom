@@ -52,6 +52,13 @@ export async function bookingPhone(): Promise<string | null> {
   return profile?.supportPhone?.trim() || null;
 }
 
+/** What Book Now does, in words that match where it really goes. */
+export function bookNowNote(phone: string | null): string {
+  return phone
+    ? "Book Now opens WhatsApp with your package and price already filled in — there's nothing to pay online here."
+    : "Book Now opens a short form with your package already chosen, and we'll reply to confirm — there's nothing to pay online here.";
+}
+
 /**
  * "Book Now" for one package: WhatsApp, prefilled with the funnel keyword and
  * packageBookingMessage — the same resolvePackagePrice figure the card shows,
